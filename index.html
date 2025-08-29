@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Word Cascade: New Concept English - Demo</title>
+    <script src="//cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Comic Sans MS', cursive, sans-serif;
+            background: #f0f9ff;
+        }
+    </style>
+</head>
+<body>
+
+    <script>
+        const config = {
+            type: Phaser.AUTO,
+            width: 800,
+            height: 1000, // 额外空间给单词槽
+            parent: 'body',
+            scene: {
+                preload: preload,
+                create: create,
+                update: update
+            },
+            backgroundColor: '#cce6ff',
+            scale: {
+                mode: Phaser.Scale.FIT,
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            }
+        };
+
+        const game = new Phaser.Game(config);
+        let board = [];
+        let tiles = [];
+        let isDragging = false;
+        let dragStart = null;
+        let targetWord = "PLAN"; // 本关目标单词
+        let collectedLetters = []; // 已收集的字母
+
+        function preload() {
+            // 1. 预加载字母精灵图（一个包含所有字母的图片）
+            this.load.image('tiles', 'https://i.imgur.com/abc123.png'); // 替换为实际图片URL
+            // 2. 预加载背景、音效等
+            this.load.image('officeBG', 'assets/office-background.png');
+            this.load.audio('pop', 'assets/pop-sound.mp3');
+        }
+
+        function create() {
+            // 0. 添加办公室背景
+            this.add.image(400, 500, 'officeBG');
+
+            // 1. 创建游戏提示
+            let objectiveText = this.add.text(400, 50, `下班目标: 拼出单词 "${targetWord}"`, { fontSize: '24px', fill: '#0066cc', fontWeight: 'bold' }).setOrigin(0.5);
+
+            // 2. 创建单词槽（显示在底部）
+            let wordBank = this.add.graphics();
+            wordBank.fillStyle(0xffffff, 0.5);
+            wordBank.fillRoundedRect(200, 900, 400, 80, 10);
+            this.add.text(400, 890, '我的计划:', { fontSize: '20px', fill: '#000' }).setOrigin(0.5);
+
+            // 3. 初始化游戏棋盘 (8x8)
+            initializeBoard.call(this);
+
+            // 4. 创建可收集字母的文本对象（显示在单词槽中）
+            updateCollectedLettersDisplay.call(this);
+        }
+
+        function update() {
+            // 游戏循环，用于处理动画等
+        }
+
+        function initializeBoard() {
+            const boardSize = 8;
+            const tileSize = 70;
+            const boardOffsetX = (config.width - boardSize * tileSize) / 2;
+            const boardOffsetY = 150;
+
+            for (let row = 0; row < boardSize; row++) {
+                board[row] = [];
+                tiles[row] = [];
+                for (let col = 0; col < boardSize; col++) {
+                    // 随机生成一个字母 (A-Z)
+                    let letter = String.fromCharCode(65 + Phaser.Math.Between(0, 25));
+                    board[row][col] = letter;
+
+                    // 创建字母块精灵（使用精灵图中的一个区域）
+                    let tile = this.add.sprite(
+                        boardOffsetX + col * tileSize + tileSize/2,
+                        boardOffsetY + row * tileSize + tileSize/2,
+                        'tiles'
+                    ).setInteractive();
+
+                    // 假设精灵图是网格排列的，这里计算帧
+                    // tile.setFrame(...);
+
+                    tile.setData('row', row);
+                    tile.setData('col', col);
+                    tile.setData('letter', letter);
+
+                    // 添加字母文本
+                    let text = this.add.text(tile.x, tile.y, letter, { fontSize: '32px', fill: '#000', fontWeight: 'bold' }).setOrigin(0.5);
+
+                    // 启用拖拽
+                    this.input.setDraggable(tile);
+                    tile.on('dragstart', function (pointer) { isDragging = true; dragStart = {row: this.getData('row'), col: this.getData('col')}; });
+                    tile.on('dragend', onDragEnd, this);
+
+                    tiles[row][col] = { sprite: tile, text: text };
+                }
+            }
+            this.input.on('drag', function (pointer, gameObject, dragX, dragY) {
+                gameObject.x = dragX;
+                gameObject.y = dragY;
+            });
+        }
+
+        function onDragEnd(pointer, gameObject) {
+            isDragging = false;
+            // 计算拖拽方向和目标格子
+            // 1. 检查交换是否合法（相邻）
+            // 2. 执行交换 swapTiles(dragStart, dragEnd)
+            // 3. 检查是否形成匹配 checkForMatches()
+            // 4. 如果没有匹配，交换回来
+        }
+
+        function checkForMatches() {
+            // 复杂的匹配检查算法（检查行和列）
+            // 如果找到匹配，移除匹配的块，播放音效，并调用 collectLetter(matchedLetter)
+            // 然后让上面的块掉落 fillBoard()
+            // 最后再次检查是否有新的匹配（连锁反应）
+        }
+
+        function collectLetter(letter) {
+            collectedLetters.push(letter);
+            updateCollectedLettersDisplay.call(this);
+
+            // 检查是否拼出目标单词
+            if (collectedLetters.join('') === targetWord) {
+                // 关卡通关！
+                this.add.text(400, 850, '太棒了！计划完成！', { fontSize: '32px', fill: '#00cc00', fontWeight: 'bold' }).setOrigin(0.5);
+                // 弹出“讨论周末计划”的句型选择题...
+            }
+        }
+
+        function updateCollectedLettersDisplay() {
+            // 更新底部单词槽的显示
+            // 清除旧文本
+            if (this.collectedText) this.collectedText.destroy();
+            // 创建新文本
+            this.collectedText = this.add.text(400, 940, collectedLetters.join(' '), { fontSize: '36px', fill: '#0066cc', fontWeight: 'bold' }).setOrigin(0.5);
+        }
+    </script>
+</body>
+</html>
